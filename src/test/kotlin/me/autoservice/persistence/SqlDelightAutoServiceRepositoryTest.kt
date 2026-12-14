@@ -7,8 +7,15 @@ import kotlin.test.*
 class SqlDelightAutoServiceRepositoryTest {
     private lateinit var repository: SqlDelightAutoServiceRepository
 
-    @BeforeTest fun setUp() { repository = SqlDelightAutoServiceRepository.inMemory(seed = true) }
-    @AfterTest fun tearDown() { repository.close() }
+    @BeforeTest
+    fun setUp() {
+        repository = SqlDelightAutoServiceRepository.inMemory(seed = true)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        repository.close()
+    }
 
     @Test
     fun `seed creates complete demonstration data`() {
@@ -35,7 +42,16 @@ class SqlDelightAutoServiceRepositoryTest {
     @Test
     fun `client search is case-insensitive for cyrillic names`() {
         val advisor = repository.employees().first { it.role == UserRole.ADVISOR }
-        repository.addClient(NewClient(advisor.id, "Смирнов", "Алексей", null, "+7 900 000-02-00", "smirnov@example.ru"))
+        repository.addClient(
+            NewClient(
+                advisor.id,
+                "Смирнов",
+                "Алексей",
+                null,
+                "+7 900 000-02-00",
+                "smirnov@example.ru"
+            )
+        )
         assertTrue(repository.clients("смирнов").any { it.lastName == "Смирнов" })
         assertTrue(repository.clients("АЛЕКСЕЙ").any { it.firstName == "Алексей" })
     }
@@ -44,8 +60,15 @@ class SqlDelightAutoServiceRepositoryTest {
     fun `dynamic work order filter combines status date and amount`() {
         val all = repository.workOrders()
         val sample = all.first { it.status == WorkOrderStatus.COMPLETED }
-        val filtered = repository.workOrders(WorkOrderFilter(status = WorkOrderStatus.COMPLETED,
-            dateFrom = sample.openDate, dateTo = sample.openDate, amountMin = sample.amount, amountMax = sample.amount))
+        val filtered = repository.workOrders(
+            WorkOrderFilter(
+                status = WorkOrderStatus.COMPLETED,
+                dateFrom = sample.openDate,
+                dateTo = sample.openDate,
+                amountMin = sample.amount,
+                amountMax = sample.amount
+            )
+        )
         assertTrue(filtered.isNotEmpty())
         assertTrue(filtered.all { it.status == WorkOrderStatus.COMPLETED && it.openDate == sample.openDate && it.amount == sample.amount })
     }
@@ -71,16 +94,18 @@ class SqlDelightAutoServiceRepositoryTest {
         val service = repository.services().first()
         val mechanic = repository.employees().first { it.role == UserRole.MECHANIC }
         repository.updateVehicleStatus(vehicle.id, VehicleStatus.SOLD)
-        val order = NewWorkOrder(vehicle.id, service.id, mechanic.id, WorkOrderStatus.NEW, "2026-01-01", 1.0, 1000.0, 0.0, null)
+        val order =
+            NewWorkOrder(vehicle.id, service.id, mechanic.id, WorkOrderStatus.NEW, "2026-01-01", 1.0, 1000.0, 0.0, null)
         assertFailsWith<IllegalArgumentException> { repository.addWorkOrder(order) }
     }
 
     @Test
     fun `employee can be created edited and archived`() {
-        repository.addEmployee(EmployeeInput("Новый", "Сотрудник", null, "Администратор", "+7001", "admin@example.ru"))
+        repository.addEmployee(EmployeeInput("Администратор", "+7001", "admin@example.ru"))
         val employee = repository.employees().first { it.email == "admin@example.ru" }
-        repository.updateEmployee(employee.id, EmployeeInput("Новый", "Администратор", null, "Администратор", "+7002", "admin@example.ru"))
-        assertEquals("Администратор", repository.employees().first { it.id == employee.id }.firstName)
+        repository.updateEmployee(employee.id, EmployeeInput("Механик", "+7002", "admin@example.ru"))
+        assertEquals("Механик", repository.employees().first { it.id == employee.id }.position)
+        assertEquals("+7002", repository.employees().first { it.id == employee.id }.phone)
         repository.archiveEmployee(employee.id)
         assertFalse(repository.employees().first { it.id == employee.id }.isActive)
         repository.restoreEmployee(employee.id)
@@ -91,13 +116,24 @@ class SqlDelightAutoServiceRepositoryTest {
     fun `client vehicle and service support edit and archive lifecycle`() {
         val client = repository.clients().first()
         val parts = client.fullName.split(" ")
-        repository.updateClient(client.id, ClientUpdate(client.advisorId, parts[0], "Изменен", null, client.phone, client.email, client.status))
+        repository.updateClient(
+            client.id,
+            ClientUpdate(client.advisorId, parts[0], "Изменен", null, client.phone, client.email, client.status)
+        )
         assertTrue(repository.clients().first { it.id == client.id }.fullName.contains("Изменен"))
         repository.updateClientStatus(client.id, ClientStatus.ARCHIVED)
         assertEquals(ClientStatus.ARCHIVED, repository.clients().first { it.id == client.id }.status)
 
         val vehicle = repository.vehicles().first()
-        repository.updateVehicle(vehicle.id, vehicle.clientId, vehicle.make, "Изменена", vehicle.year, vehicle.licensePlate, vehicle.vin)
+        repository.updateVehicle(
+            vehicle.id,
+            vehicle.clientId,
+            vehicle.make,
+            "Изменена",
+            vehicle.year,
+            vehicle.licensePlate,
+            vehicle.vin
+        )
         assertEquals("Изменена", repository.vehicles().first { it.id == vehicle.id }.model)
         repository.updateVehicleStatus(vehicle.id, VehicleStatus.SOLD)
         assertEquals(VehicleStatus.SOLD, repository.vehicles().first { it.id == vehicle.id }.status)
@@ -127,9 +163,34 @@ class SqlDelightAutoServiceRepositoryTest {
         val vehicle = repository.vehicles().first { it.status == VehicleStatus.ACTIVE }
         val service = repository.services().first()
         val mechanic = repository.employees().first { it.role == UserRole.MECHANIC }
-        repository.addWorkOrder(NewWorkOrder(vehicle.id, service.id, mechanic.id, WorkOrderStatus.NEW, "2026-01-01", 1.0, 1000.0, 0.0, null))
+        repository.addWorkOrder(
+            NewWorkOrder(
+                vehicle.id,
+                service.id,
+                mechanic.id,
+                WorkOrderStatus.NEW,
+                "2026-01-01",
+                1.0,
+                1000.0,
+                0.0,
+                null
+            )
+        )
         val order = repository.workOrders().first { it.vehicleId == vehicle.id && it.openDate == "2026-01-01" }
-        repository.updateWorkOrder(order.id, NewWorkOrder(vehicle.id, service.id, mechanic.id, WorkOrderStatus.COMPLETED, "2026-01-01", 2.0, 1000.0, 0.0, "Изменено"))
+        repository.updateWorkOrder(
+            order.id,
+            NewWorkOrder(
+                vehicle.id,
+                service.id,
+                mechanic.id,
+                WorkOrderStatus.COMPLETED,
+                "2026-01-01",
+                2.0,
+                1000.0,
+                0.0,
+                "Изменено"
+            )
+        )
         assertEquals("Изменено", repository.workOrders().first { it.id == order.id }.comment)
         val before = repository.workOrders().size
         repository.deleteWorkOrder(order.id)
@@ -170,15 +231,37 @@ class SqlDelightAutoServiceRepositoryTest {
     @Test
     fun `invalid client is rejected before insert`() {
         val advisor = repository.employees().first { it.role == UserRole.ADVISOR }
-        assertFailsWith<IllegalArgumentException> { repository.addClient(NewClient(advisor.id, "", "Тест", null, "+7000", "test@example.ru")) }
-        assertFailsWith<IllegalArgumentException> { repository.addClient(NewClient(advisor.id, "Тестов", "Тест", null, "+7000", "invalid-email")) }
+        assertFailsWith<IllegalArgumentException> {
+            repository.addClient(
+                NewClient(
+                    advisor.id,
+                    "",
+                    "Тест",
+                    null,
+                    "+7000",
+                    "test@example.ru"
+                )
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            repository.addClient(
+                NewClient(
+                    advisor.id,
+                    "Тестов",
+                    "Тест",
+                    null,
+                    "+7000",
+                    "invalid-email"
+                )
+            )
+        }
     }
 
     @Test
     fun `duplicate employee email is rejected`() {
         val existing = repository.employees().first()
         assertFailsWith<SQLException> {
-            repository.addEmployee(EmployeeInput("Новый", "Сотрудник", null, "Механик", "+7000", existing.email))
+            repository.addEmployee(EmployeeInput("Механик", "+7000", existing.email))
         }
     }
 
@@ -209,7 +292,17 @@ class SqlDelightAutoServiceRepositoryTest {
         val service = repository.services().first()
         val mechanic = repository.employees().first { it.role == UserRole.MECHANIC }
         val missingVehicleId = repository.vehicles().maxOf { it.id } + 1000
-        val order = NewWorkOrder(missingVehicleId, service.id, mechanic.id, WorkOrderStatus.NEW, "2026-01-01", 1.0, 1000.0, 0.0, null)
+        val order = NewWorkOrder(
+            missingVehicleId,
+            service.id,
+            mechanic.id,
+            WorkOrderStatus.NEW,
+            "2026-01-01",
+            1.0,
+            1000.0,
+            0.0,
+            null
+        )
         assertFailsWith<IllegalStateException> { repository.addWorkOrder(order) }
     }
 
@@ -222,10 +315,15 @@ class SqlDelightAutoServiceRepositoryTest {
     @Test
     fun `dynamic work order filter matches individual criteria`() {
         val sample = repository.workOrders().first()
-        assertTrue(repository.workOrders(WorkOrderFilter(vehicleId = sample.vehicleId)).all { it.vehicleId == sample.vehicleId })
-        assertTrue(repository.workOrders(WorkOrderFilter(serviceId = sample.serviceId)).all { it.serviceId == sample.serviceId })
+        assertTrue(
+            repository.workOrders(WorkOrderFilter(vehicleId = sample.vehicleId))
+                .all { it.vehicleId == sample.vehicleId })
+        assertTrue(
+            repository.workOrders(WorkOrderFilter(serviceId = sample.serviceId))
+                .all { it.serviceId == sample.serviceId })
         val client = repository.clients().first { it.fullName == sample.clientName }
-        assertTrue(repository.workOrders(WorkOrderFilter(clientId = client.id)).all { it.clientName == client.fullName })
+        assertTrue(
+            repository.workOrders(WorkOrderFilter(clientId = client.id)).all { it.clientName == client.fullName })
     }
 
     @Test

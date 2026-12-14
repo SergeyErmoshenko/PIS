@@ -5,7 +5,13 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="df345b01-f4b6-4d4f-af84-1264eaf75200" name="Changes" comment="chyoto">
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/me/autoservice/domain/Models.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/me/autoservice/domain/Models.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/me/autoservice/persistence/SqlDelightAutoServiceRepository.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/me/autoservice/persistence/SqlDelightAutoServiceRepository.kt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/kotlin/me/autoservice/ui/App.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/me/autoservice/ui/App.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/me/autoservice/ui/Dialogs.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/me/autoservice/ui/Dialogs.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/sqldelight/me/autoservice/persistence/db/AutoService.sq" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/sqldelight/me/autoservice/persistence/db/AutoService.sq" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/kotlin/me/autoservice/domain/ModelsTest.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/kotlin/me/autoservice/domain/ModelsTest.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/kotlin/me/autoservice/persistence/SqlDelightAutoServiceRepositoryTest.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/kotlin/me/autoservice/persistence/SqlDelightAutoServiceRepositoryTest.kt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -192,12 +198,6 @@
       <GradleProfilingDisabled>false</GradleProfilingDisabled>
       <GradleCoverageDisabled>false</GradleCoverageDisabled>
       <method v="2" />
-    </configuration>
-    <configuration default="true" type="JetRunConfigurationType">
-      <module name="PIS" />
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
     </configuration>
     <recent_temporary>
       <list>
