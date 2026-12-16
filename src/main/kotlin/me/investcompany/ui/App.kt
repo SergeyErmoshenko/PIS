@@ -59,9 +59,10 @@ private fun UserSelectionScreen(users: List<Employee>, select: (Employee) -> Uni
                 )
                 users.forEach { employee ->
                     OutlinedButton({ select(employee) }, Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.fillMaxWidth()
-                        ) { Text(employee.email); Text(employee.position, style = MaterialTheme.typography.bodySmall) }
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(employee.name)
+                            Text(employee.position, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -124,7 +125,7 @@ private fun MainWorkspace(repository: InvestmentRepository, user: Employee, logo
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.End
-                ) { Text("${user.email} · ${user.position}") }
+                ) { Text("${user.name} · ${user.position}") }
             }
             Box(Modifier.fillMaxSize().padding(24.dp)) {
                 key(revision) {
@@ -238,9 +239,9 @@ private fun EmployeesScreen(repository: InvestmentRepository, refresh: () -> Uni
             "Пользователи системы и клиентские менеджеры",
             "Добавить сотрудника"
         ) { adding = true }; EntityList(
-        listOf("Email", "Должность", "Телефон", "Статус"),
+        listOf("Имя", "Должность", "Email", "Телефон", "Статус"),
         rows,
-        { listOf(it.email, it.position, it.phone, if (it.isActive) "Активен" else "Архив") },
+        { listOf(it.name, it.position, it.email, it.phone, if (it.isActive) "Активен" else "Архив") },
         { !it.isActive }) { item ->
         Actions(
             { editor = item }, { archive = item }, archiveLabel = "В архив", restore = if (!item.isActive) {
@@ -851,6 +852,7 @@ private fun DataTable(headers: List<String>, rows: List<List<String>>) =
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { TableHeader(headers); rows.forEach { TableRow(it) } }
 
 private val ActionsColumnWidth = 200.dp
+
 @Composable
 private fun TableHeader(values: List<String>) = Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
     Row(

@@ -101,7 +101,7 @@ class SqlDelightInvestmentRepository private constructor(
     override fun addEmployee(employee: EmployeeInput) {
         employee.validate()
         queries.insertEmployee(
-            employee.position.trim(), employee.phone.trim(), employee.email.trim(),
+            employee.name.trim(), employee.position.trim(), employee.phone.trim(), employee.email.trim(),
             1L, LocalDateTime.now().toString()
         )
     }
@@ -110,19 +110,19 @@ class SqlDelightInvestmentRepository private constructor(
         employee.validate()
         val current = employees().firstOrNull { it.id == id } ?: error("Сотрудник не найден")
         queries.updateEmployee(
-            employee.position.trim(), employee.phone.trim(), employee.email.trim(),
+            employee.name.trim(), employee.position.trim(), employee.phone.trim(), employee.email.trim(),
             if (current.isActive) 1L else 0L, id
         )
     }
 
     override fun archiveEmployee(id: Long) {
         val employee = employees().firstOrNull { it.id == id } ?: error("Сотрудник не найден")
-        queries.updateEmployee(employee.position, employee.phone, employee.email, 0L, id)
+        queries.updateEmployee(employee.name, employee.position, employee.phone, employee.email, 0L, id)
     }
 
     override fun restoreEmployee(id: Long) {
         val employee = employees().firstOrNull { it.id == id } ?: error("Сотрудник не найден")
-        queries.updateEmployee(employee.position, employee.phone, employee.email, 1L, id)
+        queries.updateEmployee(employee.name, employee.position, employee.phone, employee.email, 1L, id)
     }
 
     override fun addClient(client: NewClient) {
@@ -304,6 +304,7 @@ class SqlDelightInvestmentRepository private constructor(
             file.parentFile?.toPath()?.createDirectories()
             val isNew = !file.exists()
             if (!isNew) {
+                migrateEmployeeTable(file)
                 migrateSearchNameColumn(file); migrateCouponTable(file)
             }
             val driver = JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}")
@@ -324,6 +325,42 @@ class SqlDelightInvestmentRepository private constructor(
             val repository = SqlDelightInvestmentRepository(driver, InvestDatabase(driver))
             if (seed) repository.seedIfEmpty()
             return repository
+        }
+
+        private val LEGACY_EMPLOYEE_NAME_COLUMNS = listOf("last_name", "first_name", "middle_name")
+
+        /**
+         * Reduces an Employee table created with a full name to the single name column of the current schema.
+         * Employee ids are kept, so client and trade references survive.
+         */
+        private fun migrateEmployeeTable(file: File) {
+            val conn = java.sql.DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}")
+            try {
+                val columns = conn.createStatement().use { statement ->
+                    statement.executeQuery("PRAGMA table_info(Employee)").use { rs ->
+                        generateSequence { if (rs.next()) rs.getString("name") else null }.toList()
+                    }
+                }
+                if (columns.isEmpty()) return
+                conn.createStatement().use { statement ->
+                    if ("name" !in columns) {
+                        statement.execute("ALTER TABLE Employee ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+                        // The first name of the old full name; employees created without any name keep the mailbox.
+                        val firstNameCase =
+                            if ("first_name" in columns) "WHEN trim(first_name) <> '' THEN trim(first_name)" else ""
+                        statement.executeUpdate(
+                            "UPDATE Employee SET name = CASE $firstNameCase" +
+                                    " WHEN instr(email, '@') > 1" +
+                                    " THEN upper(substr(email, 1, 1)) || substr(email, 2, instr(email, '@') - 2)" +
+                                    " ELSE email END"
+                        )
+                    }
+                    LEGACY_EMPLOYEE_NAME_COLUMNS.filter { it in columns }
+                        .forEach { statement.execute("ALTER TABLE Employee DROP COLUMN $it") }
+                }
+            } finally {
+                conn.close()
+            }
         }
 
         private fun migrateSearchNameColumn(file: File) {
@@ -436,9 +473,16 @@ class SqlDelightInvestmentRepository private constructor(
         if (employees().isNotEmpty()) return
         val now = LocalDateTime.now().toString()
         queries.transaction {
-            queries.insertEmployee("Инвестиционный менеджер", "+7 900 100-10-10", "manager@invest.local", 1L, now)
-            queries.insertEmployee("Администратор", "+7 900 200-20-20", "admin@invest.local", 1L, now)
-            queries.insertEmployee("Аналитик", "+7 900 300-30-30", "analyst@invest.local", 1L, now)
+            queries.insertEmployee(
+                "Пётр",
+                "Инвестиционный менеджер",
+                "+7 900 100-10-10",
+                "manager@invest.local",
+                1L,
+                now
+            )
+            queries.insertEmployee("Анна", "Администратор", "+7 900 200-20-20", "admin@invest.local", 1L, now)
+            queries.insertEmployee("Дмитрий", "Аналитик", "+7 900 300-30-30", "analyst@invest.local", 1L, now)
             queries.insertInstrumentType("Акция", "Долевая ценная бумага")
             queries.insertInstrumentType("Облигация", "Долговая ценная бумага")
             queries.insertInstrumentType("Фонд", "Биржевой инвестиционный фонд")
@@ -531,6 +575,7 @@ class SqlDelightInvestmentRepository private constructor(
 }
 
 private fun EmployeeInput.validate() {
+    require(name.isNotBlank()) { "Укажите имя" }
     require(position.isNotBlank()) { "Укажите должность" }
     require(phone.isNotBlank()) { "Укажите телефон" }
     require(email.isNotBlank()) { "Укажите email" }
@@ -538,6 +583,6 @@ private fun EmployeeInput.validate() {
 }
 
 private fun String?.normalized() = this?.trim()?.ifBlank { null }
-private fun DbEmployee.toDomain() = Employee(id, position, phone, email, is_active == 1L)
+private fun DbEmployee.toDomain() = Employee(id, name, position, phone, email, is_active == 1L)
 private fun searchName(lastName: String, firstName: String, middleName: String?) =
     listOfNotNull(lastName, firstName, middleName).joinToString(" ").trim().lowercase()

@@ -27,14 +27,14 @@ class ModelsTest {
 
     @Test
     fun `employee position determines selectable user role`() {
-        assertEquals(UserRole.ANALYST, Employee(1, "Аналитик", "1", "a@b.ru", true).role)
-        assertEquals(UserRole.MANAGER, Employee(2, "Старший менеджер", "1", "c@d.ru", true).role)
+        assertEquals(UserRole.ANALYST, Employee(1, "Ольга", "Аналитик", "1", "a@b.ru", true).role)
+        assertEquals(UserRole.MANAGER, Employee(2, "Игорь", "Старший менеджер", "1", "c@d.ru", true).role)
     }
 
     @Test
     fun `employee role matching is case-insensitive`() {
-        assertEquals(UserRole.ANALYST, Employee(1, "АНАЛИТИК", "1", "a@b.ru", true).role)
-        assertEquals(UserRole.ADMINISTRATOR, Employee(2, "АДМИНИСТРАТОР", "1", "c@d.ru", true).role)
+        assertEquals(UserRole.ANALYST, Employee(1, "Ольга", "АНАЛИТИК", "1", "a@b.ru", true).role)
+        assertEquals(UserRole.ADMINISTRATOR, Employee(2, "Игорь", "АДМИНИСТРАТОР", "1", "c@d.ru", true).role)
     }
 
     @Test

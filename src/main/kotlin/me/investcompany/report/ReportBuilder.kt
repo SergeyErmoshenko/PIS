@@ -289,7 +289,7 @@ class ReportBuilder(private val repository: InvestmentRepository) {
                 ),
                 ReportSection(
                     title = "Персональный менеджер",
-                    fields = listOf(ReportField("ФИО менеджера", client.managerName)),
+                    fields = listOf(ReportField("Менеджер", client.managerName)),
                     note = "Уведомление сформировано автоматически и не требует подписи сторон.",
                 ),
             ),

@@ -10,18 +10,19 @@ import java.time.LocalDate
 
 @Composable
 fun EmployeeDialog(value: Employee? = null, close: () -> Unit, save: (EmployeeInput) -> Unit) {
+    var name by remember { mutableStateOf(value?.name.orEmpty()) }
     var position by remember { mutableStateOf(value?.position ?: STANDARD_POSITIONS[1]) }
-    var phone by remember { mutableStateOf(value?.phone.orEmpty()) };
+    var phone by remember { mutableStateOf(value?.phone.orEmpty()) }
     var email by remember { mutableStateOf(value?.email.orEmpty()) }
     FormDialog(
         if (value == null) "Новый сотрудник" else "Редактирование сотрудника",
         close,
-        { save(EmployeeInput(position, phone, email)) }) {
-        StringSelector("Должность", STANDARD_POSITIONS, position) { position = it }; FormField(
-        phone,
-        { phone = it },
-        "Телефон"
-    ); FormField(email, { email = it }, "Email")
+        { save(EmployeeInput(name, position, phone, email)) }
+    ) {
+        FormField(name, { name = it }, "Имя")
+        StringSelector("Должность", STANDARD_POSITIONS, position) { position = it }
+        FormField(phone, { phone = it }, "Телефон")
+        FormField(email, { email = it }, "Email")
     }
 }
 
@@ -54,7 +55,7 @@ fun ClientDialog(employees: List<Employee>, value: Client? = null, close: () -> 
                 )
             }
         }) {
-        Selector("Менеджер", employees, manager, { it.id }, { it.email }) { manager = it }
+        Selector("Менеджер", employees, manager, { it.id }, { it.name }) { manager = it }
         FormField(lastName, { lastName = it }, "Фамилия"); FormField(firstName, { firstName = it }, "Имя"); FormField(
         middleName,
         { middleName = it },
@@ -163,7 +164,7 @@ fun TradeDialog(
             instrument = selected; if (value == null) price =
             instruments.first { it.id == selected }.latestPrice?.toString().orEmpty()
         }
-        Selector("Сотрудник", employees, employee, { it.id }, { it.email }) { employee = it }
+        Selector("Сотрудник", employees, employee, { it.id }, { it.name }) { employee = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 type == TradeType.BUY,
