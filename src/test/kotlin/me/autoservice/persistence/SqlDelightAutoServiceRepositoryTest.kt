@@ -1,6 +1,8 @@
 package me.autoservice.persistence
 
 import me.autoservice.domain.*
+import java.io.File
+import java.nio.file.Files
 import java.sql.SQLException
 import kotlin.test.*
 
@@ -101,15 +103,23 @@ class SqlDelightAutoServiceRepositoryTest {
 
     @Test
     fun `employee can be created edited and archived`() {
-        repository.addEmployee(EmployeeInput("Администратор", "+7001", "admin@example.ru"))
+        repository.addEmployee(EmployeeInput("Ольга", "Администратор", "+7001", "admin@example.ru"))
         val employee = repository.employees().first { it.email == "admin@example.ru" }
-        repository.updateEmployee(employee.id, EmployeeInput("Механик", "+7002", "admin@example.ru"))
+        repository.updateEmployee(employee.id, EmployeeInput("Оля", "Механик", "+7002", "admin@example.ru"))
+        assertEquals("Оля", repository.employees().first { it.id == employee.id }.name)
         assertEquals("Механик", repository.employees().first { it.id == employee.id }.position)
         assertEquals("+7002", repository.employees().first { it.id == employee.id }.phone)
         repository.archiveEmployee(employee.id)
         assertFalse(repository.employees().first { it.id == employee.id }.isActive)
         repository.restoreEmployee(employee.id)
         assertTrue(repository.employees().first { it.id == employee.id }.isActive)
+    }
+
+    @Test
+    fun `employee without a name is rejected`() {
+        assertFailsWith<IllegalArgumentException> {
+            repository.addEmployee(EmployeeInput(" ", "Механик", "+7000", "noname@example.ru"))
+        }
     }
 
     @Test
@@ -261,7 +271,7 @@ class SqlDelightAutoServiceRepositoryTest {
     fun `duplicate employee email is rejected`() {
         val existing = repository.employees().first()
         assertFailsWith<SQLException> {
-            repository.addEmployee(EmployeeInput("Механик", "+7000", existing.email))
+            repository.addEmployee(EmployeeInput("Игорь", "Механик", "+7000", existing.email))
         }
     }
 
@@ -329,5 +339,61 @@ class SqlDelightAutoServiceRepositoryTest {
     @Test
     fun `blank client search returns full list`() {
         assertEquals(repository.clients().size, repository.clients("   ").size)
+    }
+
+    @Test
+    fun `employee full names are reduced to a single name when an old database is opened`() {
+        withSeededDatabaseFile { file ->
+            // The former schema stored a full name instead of the single name column.
+            rewriteEmployeeTable(
+                file,
+                "ALTER TABLE Employee DROP COLUMN name",
+                "ALTER TABLE Employee ADD COLUMN last_name TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE Employee ADD COLUMN first_name TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE Employee ADD COLUMN middle_name TEXT",
+                "UPDATE Employee SET last_name = 'Фамилия' || id, first_name = 'Имя' || id",
+            )
+            SqlDelightAutoServiceRepository.open(file).use { legacy ->
+                val employees = legacy.employees()
+                assertEquals(5, employees.size)
+                assertTrue(employees.all { it.name.startsWith("Имя") })
+                val employeeIds = employees.map { it.id }
+                assertTrue(legacy.clients().all { it.advisorId in employeeIds })
+                assertTrue(legacy.workOrders().all { it.mechanicId in employeeIds })
+                legacy.addEmployee(EmployeeInput("Ольга", "Администратор", "+7000", "olga@example.ru"))
+                assertEquals("Ольга", legacy.employees().first { it.email == "olga@example.ru" }.name)
+            }
+        }
+    }
+
+    @Test
+    fun `employees stored without any name get the mailbox as name`() {
+        withSeededDatabaseFile { file ->
+            rewriteEmployeeTable(file, "ALTER TABLE Employee DROP COLUMN name")
+            SqlDelightAutoServiceRepository.open(file).use { legacy ->
+                assertEquals(
+                    listOf("Admin", "Advisor", "Advisor2", "Mechanic1", "Mechanic2"),
+                    legacy.employees().map { it.name }
+                )
+            }
+        }
+    }
+
+    /** Creates a database with demonstration data and deletes it after [action] returns. */
+    private fun withSeededDatabaseFile(action: (File) -> Unit) {
+        val directory = Files.createTempDirectory("legacy").toFile()
+        try {
+            val file = File(directory, "auto-service.db")
+            SqlDelightAutoServiceRepository.open(file).close()
+            action(file)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    private fun rewriteEmployeeTable(file: File, vararg sql: String) {
+        java.sql.DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { conn ->
+            conn.createStatement().use { statement -> sql.forEach { statement.execute(it) } }
+        }
     }
 }

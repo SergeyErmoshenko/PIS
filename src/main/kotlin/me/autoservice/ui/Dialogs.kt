@@ -10,18 +10,18 @@ import java.time.LocalDate
 
 @Composable
 fun EmployeeDialog(value: Employee? = null, close: () -> Unit, save: (EmployeeInput) -> Unit) {
+    var name by remember { mutableStateOf(value?.name.orEmpty()) }
     var position by remember { mutableStateOf(value?.position ?: STANDARD_POSITIONS[1]) }
-    var phone by remember { mutableStateOf(value?.phone.orEmpty()) };
+    var phone by remember { mutableStateOf(value?.phone.orEmpty()) }
     var email by remember { mutableStateOf(value?.email.orEmpty()) }
     FormDialog(
         if (value == null) "Новый сотрудник" else "Редактирование сотрудника",
         close,
-        { save(EmployeeInput(position, phone, email)) }) {
-        StringSelector("Должность", STANDARD_POSITIONS, position) { position = it }; FormField(
-        phone,
-        { phone = it },
-        "Телефон"
-    ); FormField(email, { email = it }, "Email")
+        { save(EmployeeInput(name, position, phone, email)) }) {
+        FormField(name, { name = it }, "Имя")
+        StringSelector("Должность", STANDARD_POSITIONS, position) { position = it }
+        FormField(phone, { phone = it }, "Телефон")
+        FormField(email, { email = it }, "Email")
     }
 }
 
@@ -37,7 +37,7 @@ fun ClientDialog(employees: List<Employee>, value: Client? = null, close: () -> 
         if (value == null) "Новый клиент" else "Редактирование клиента",
         close,
         { advisor?.let { save(NewClient(it, lastName, firstName, middleName.ifBlank { null }, phone, email)) } }) {
-        Selector("Мастер-приемщик", employees, advisor, { it.id }, { it.email }) { advisor = it }
+        Selector("Мастер-приемщик", employees, advisor, { it.id }, { it.name }) { advisor = it }
         FormField(lastName, { lastName = it }, "Фамилия"); FormField(firstName, { firstName = it }, "Имя"); FormField(
         middleName,
         { middleName = it },
@@ -168,7 +168,7 @@ fun WorkOrderDialog(
         Selector("Услуга", services, service, { it.id }, { "${it.code} — ${it.name}" }) { selected ->
             service = selected; price = services.first { it.id == selected }.latestPrice?.toString().orEmpty()
         }
-        Selector("Механик", mechanics, mechanic, { it.id }, { it.email }) { mechanic = it }
+        Selector("Механик", mechanics, mechanic, { it.id }, { it.name }) { mechanic = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WorkOrderStatus.entries.forEach { value ->
                 FilterChip(

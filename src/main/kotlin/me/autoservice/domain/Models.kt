@@ -9,6 +9,7 @@ val STANDARD_POSITIONS = listOf("Администратор", "Мастер-пр
 
 data class Employee(
     val id: Long,
+    val name: String,
     val position: String,
     val phone: String,
     val email: String,
@@ -23,6 +24,7 @@ data class Employee(
 }
 
 data class EmployeeInput(
+    val name: String,
     val position: String,
     val phone: String,
     val email: String,

@@ -1,5 +1,6 @@
 CREATE TABLE Employee (
     id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
     position TEXT NOT NULL,
     phone TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
@@ -110,19 +111,19 @@ CREATE INDEX part_usage_work_order_index ON PartUsage(work_order_id, usage_date)
 CREATE INDEX payment_work_order_index ON Payment(work_order_id, payment_date);
 
 selectEmployees:
-SELECT * FROM Employee ORDER BY email;
+SELECT * FROM Employee ORDER BY name;
 
 insertEmployee:
-INSERT INTO Employee(position, phone, email, is_active, created_at)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO Employee(name, position, phone, email, is_active, created_at)
+VALUES (?, ?, ?, ?, ?, ?);
 
 updateEmployee:
 UPDATE Employee
-SET position = ?, phone = ?, email = ?, is_active = ?
+SET name = ?, position = ?, phone = ?, email = ?, is_active = ?
 WHERE id = ?;
 
 selectClients:
-SELECT Client.*, Employee.email AS advisor_name,
+SELECT Client.*, Employee.name AS advisor_name,
        COUNT(Vehicle.id) AS vehicle_count
 FROM Client
 JOIN Employee ON Employee.id = Client.advisor_id
@@ -133,7 +134,7 @@ ORDER BY Client.last_name, Client.first_name;
 -- :query must already be lowercased in Kotlin: SQLite's builtin lower() only folds ASCII,
 -- so it cannot make Cyrillic name search case-insensitive; search_name is pre-lowered on write instead.
 searchClients:
-SELECT Client.*, Employee.email AS advisor_name,
+SELECT Client.*, Employee.name AS advisor_name,
        COUNT(Vehicle.id) AS vehicle_count
 FROM Client
 JOIN Employee ON Employee.id = Client.advisor_id
@@ -221,7 +222,7 @@ UPDATE Part SET sku = ?, name = ?, unit_price = ?, quantity_in_stock = ?, is_act
 selectWorkOrders:
 SELECT WorkOrder.*, Client.last_name || ' ' || Client.first_name AS client_name,
        Vehicle.license_plate, Service.code AS service_code, Service.name AS service_name,
-       Employee.email AS mechanic_name
+       Employee.name AS mechanic_name
 FROM WorkOrder
 JOIN Vehicle ON Vehicle.id = WorkOrder.vehicle_id
 JOIN Client ON Client.id = Vehicle.client_id
@@ -232,7 +233,7 @@ ORDER BY WorkOrder.open_date DESC, WorkOrder.id DESC;
 filterWorkOrders:
 SELECT WorkOrder.*, Client.last_name || ' ' || Client.first_name AS client_name,
        Vehicle.license_plate, Service.code AS service_code, Service.name AS service_name,
-       Employee.email AS mechanic_name
+       Employee.name AS mechanic_name
 FROM WorkOrder
 JOIN Vehicle ON Vehicle.id = WorkOrder.vehicle_id
 JOIN Client ON Client.id = Vehicle.client_id

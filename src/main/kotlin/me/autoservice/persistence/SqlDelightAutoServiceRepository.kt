@@ -101,7 +101,7 @@ class SqlDelightAutoServiceRepository private constructor(
     override fun addEmployee(employee: EmployeeInput) {
         employee.validate()
         queries.insertEmployee(
-            employee.position.trim(), employee.phone.trim(), employee.email.trim(),
+            employee.name.trim(), employee.position.trim(), employee.phone.trim(), employee.email.trim(),
             1L, LocalDateTime.now().toString()
         )
     }
@@ -110,19 +110,19 @@ class SqlDelightAutoServiceRepository private constructor(
         employee.validate()
         val current = employees().firstOrNull { it.id == id } ?: error("Сотрудник не найден")
         queries.updateEmployee(
-            employee.position.trim(), employee.phone.trim(), employee.email.trim(),
+            employee.name.trim(), employee.position.trim(), employee.phone.trim(), employee.email.trim(),
             if (current.isActive) 1L else 0L, id
         )
     }
 
     override fun archiveEmployee(id: Long) {
         val employee = employees().firstOrNull { it.id == id } ?: error("Сотрудник не найден")
-        queries.updateEmployee(employee.position, employee.phone, employee.email, 0L, id)
+        queries.updateEmployee(employee.name, employee.position, employee.phone, employee.email, 0L, id)
     }
 
     override fun restoreEmployee(id: Long) {
         val employee = employees().firstOrNull { it.id == id } ?: error("Сотрудник не найден")
-        queries.updateEmployee(employee.position, employee.phone, employee.email, 1L, id)
+        queries.updateEmployee(employee.name, employee.position, employee.phone, employee.email, 1L, id)
     }
 
     override fun addClient(client: NewClient) {
@@ -355,6 +355,7 @@ class SqlDelightAutoServiceRepository private constructor(
         fun open(file: File): SqlDelightAutoServiceRepository {
             file.parentFile?.toPath()?.createDirectories()
             val isNew = !file.exists()
+            if (!isNew) migrateEmployeeTable(file)
             val driver = JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}")
             if (isNew) AutoServiceDatabase.Schema.create(driver)
             driver.execute(null, "PRAGMA foreign_keys = ON", 0)
@@ -371,17 +372,60 @@ class SqlDelightAutoServiceRepository private constructor(
             if (seed) repository.seedIfEmpty()
             return repository
         }
+
+        private val LEGACY_EMPLOYEE_NAME_COLUMNS = listOf("last_name", "first_name", "middle_name")
+
+        /**
+         * Reduces an Employee table created with a full name to the single name column of the current schema.
+         * Employee ids are kept, so client and work order references survive.
+         */
+        private fun migrateEmployeeTable(file: File) {
+            val conn = java.sql.DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}")
+            try {
+                val columns = conn.createStatement().use { statement ->
+                    statement.executeQuery("PRAGMA table_info(Employee)").use { rs ->
+                        generateSequence { if (rs.next()) rs.getString("name") else null }.toList()
+                    }
+                }
+                if (columns.isEmpty()) return
+                conn.createStatement().use { statement ->
+                    if ("name" !in columns) {
+                        statement.execute("ALTER TABLE Employee ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+                        // The first name of the old full name; employees created without any name keep the mailbox.
+                        val firstNameCase =
+                            if ("first_name" in columns) "WHEN trim(first_name) <> '' THEN trim(first_name)" else ""
+                        statement.executeUpdate(
+                            "UPDATE Employee SET name = CASE $firstNameCase" +
+                                    " WHEN instr(email, '@') > 1" +
+                                    " THEN upper(substr(email, 1, 1)) || substr(email, 2, instr(email, '@') - 2)" +
+                                    " ELSE email END"
+                        )
+                    }
+                    LEGACY_EMPLOYEE_NAME_COLUMNS.filter { it in columns }
+                        .forEach { statement.execute("ALTER TABLE Employee DROP COLUMN $it") }
+                }
+            } finally {
+                conn.close()
+            }
+        }
     }
 
     private fun seedIfEmpty() {
         if (employees().isNotEmpty()) return
         val now = LocalDateTime.now().toString()
         queries.transaction {
-            queries.insertEmployee("Мастер-приемщик", "+7 900 000-01-00", "advisor@autoservice.local", 1L, now)
-            queries.insertEmployee("Администратор", "+7 900 000-02-00", "admin@autoservice.local", 1L, now)
-            queries.insertEmployee("Механик", "+7 900 000-03-00", "mechanic1@autoservice.local", 1L, now)
-            queries.insertEmployee("Механик", "+7 900 000-04-00", "mechanic2@autoservice.local", 1L, now)
-            queries.insertEmployee("Мастер-приемщик", "+7 900 000-05-00", "advisor2@autoservice.local", 1L, now)
+            queries.insertEmployee("Пётр", "Мастер-приемщик", "+7 900 000-01-00", "advisor@autoservice.local", 1L, now)
+            queries.insertEmployee("Анна", "Администратор", "+7 900 000-02-00", "admin@autoservice.local", 1L, now)
+            queries.insertEmployee("Дмитрий", "Механик", "+7 900 000-03-00", "mechanic1@autoservice.local", 1L, now)
+            queries.insertEmployee("Игорь", "Механик", "+7 900 000-04-00", "mechanic2@autoservice.local", 1L, now)
+            queries.insertEmployee(
+                "Елена",
+                "Мастер-приемщик",
+                "+7 900 000-05-00",
+                "advisor2@autoservice.local",
+                1L,
+                now
+            )
             queries.insertServiceCategory("Техническое обслуживание", "Плановое обслуживание автомобиля")
             queries.insertServiceCategory("Ремонт двигателя", "Диагностика и ремонт силового агрегата")
             queries.insertServiceCategory("Ремонт ходовой", "Подвеска, тормоза, рулевое управление")
@@ -493,6 +537,7 @@ class SqlDelightAutoServiceRepository private constructor(
 }
 
 private fun EmployeeInput.validate() {
+    require(name.isNotBlank()) { "Укажите имя" }
     require(position.isNotBlank()) { "Укажите должность" }
     require(phone.isNotBlank()) { "Укажите телефон" }
     require(email.isNotBlank()) { "Укажите email" }
@@ -500,6 +545,6 @@ private fun EmployeeInput.validate() {
 }
 
 private fun String?.normalized() = this?.trim()?.ifBlank { null }
-private fun DbEmployee.toDomain() = Employee(id, position, phone, email, is_active == 1L)
+private fun DbEmployee.toDomain() = Employee(id, name, position, phone, email, is_active == 1L)
 private fun searchName(lastName: String, firstName: String, middleName: String?) =
     listOfNotNull(lastName, firstName, middleName).joinToString(" ").trim().lowercase()

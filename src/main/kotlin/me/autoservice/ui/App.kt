@@ -88,10 +88,8 @@ private fun UserSelectionScreen(users: List<Employee>, select: (Employee) -> Uni
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(Modifier.fillMaxWidth()) {
-                            Text(employee.email); Text(
-                            employee.position,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                            Text(employee.name)
+                            Text(employee.position, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -126,7 +124,7 @@ private fun MainWorkspace(repository: AutoServiceRepository, user: Employee, log
                         horizontalAlignment = Alignment.End,
                         modifier = Modifier.padding(end = 12.dp)
                     ) {
-                        Text(user.email, style = MaterialTheme.typography.bodyMedium); Text(
+                        Text(user.name, style = MaterialTheme.typography.bodyMedium); Text(
                         user.position,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -287,9 +285,9 @@ private fun EmployeesScreen(repository: AutoServiceRepository, refresh: () -> Un
             "Мастера-приемщики, механики и администраторы",
             "Добавить сотрудника"
         ) { adding = true }; EntityList(
-        listOf("Email", "Должность", "Телефон", "Статус"),
+        listOf("Имя", "Должность", "Email", "Телефон", "Статус"),
         rows,
-        { listOf(it.email, it.position, it.phone, if (it.isActive) "Активен" else "Архив") },
+        { listOf(it.name, it.position, it.email, it.phone, if (it.isActive) "Активен" else "Архив") },
         { !it.isActive }) { item ->
         Actions(
             { editor = item }, { archive = item }, archiveLabel = "В архив", restore = if (!item.isActive) {
