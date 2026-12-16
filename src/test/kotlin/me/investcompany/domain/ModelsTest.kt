@@ -27,42 +27,135 @@ class ModelsTest {
 
     @Test
     fun `employee position determines selectable user role`() {
-        assertEquals(UserRole.ANALYST, Employee(1, "Иванов", "Иван", null, "Аналитик", "1", "a@b.ru", true).role)
-        assertEquals(UserRole.MANAGER, Employee(2, "Петров", "Петр", null, "Старший менеджер", "1", "c@d.ru", true).role)
+        assertEquals(UserRole.ANALYST, Employee(1, "Аналитик", "1", "a@b.ru", true).role)
+        assertEquals(UserRole.MANAGER, Employee(2, "Старший менеджер", "1", "c@d.ru", true).role)
     }
 
     @Test
     fun `employee role matching is case-insensitive`() {
-        assertEquals(UserRole.ANALYST, Employee(1, "Иванов", "Иван", null, "АНАЛИТИК", "1", "a@b.ru", true).role)
-        assertEquals(UserRole.ADMINISTRATOR, Employee(2, "Петров", "Петр", null, "АДМИНИСТРАТОР", "1", "c@d.ru", true).role)
+        assertEquals(UserRole.ANALYST, Employee(1, "АНАЛИТИК", "1", "a@b.ru", true).role)
+        assertEquals(UserRole.ADMINISTRATOR, Employee(2, "АДМИНИСТРАТОР", "1", "c@d.ru", true).role)
     }
 
     @Test
     fun `client full name omits blank middle name`() {
-        val client = Client(1, 1, "Иванов", "Иван", null, "1990-01-01", "+7000", "a@b.ru", "1234",
-            "2026-01-01", ClientStatus.ACTIVE, "Петров Петр", 0)
+        val client = Client(
+            1, 1, "Иванов", "Иван", null, "1990-01-01", "+7000", "a@b.ru", "1234",
+            "2026-01-01", ClientStatus.ACTIVE, "Петров Петр", 0
+        )
         assertEquals("Иванов Иван", client.fullName)
     }
 
     @Test
     fun `client requires non-blank name fields individually`() {
-        assertFailsWith<IllegalArgumentException> { NewClient(1, "", "Иван", null, "1990-01-01", "+7000", "a@b.ru", "1234").validate() }
-        assertFailsWith<IllegalArgumentException> { NewClient(1, "Иванов", "", null, "1990-01-01", "+7000", "a@b.ru", "1234").validate() }
-        assertFailsWith<IllegalArgumentException> { NewClient(1, "Иванов", "Иван", null, "1990-01-01", "", "a@b.ru", "1234").validate() }
+        assertFailsWith<IllegalArgumentException> {
+            NewClient(
+                1,
+                "",
+                "Иван",
+                null,
+                "1990-01-01",
+                "+7000",
+                "a@b.ru",
+                "1234"
+            ).validate()
+        }
+        assertFailsWith<IllegalArgumentException> {
+            NewClient(
+                1,
+                "Иванов",
+                "",
+                null,
+                "1990-01-01",
+                "+7000",
+                "a@b.ru",
+                "1234"
+            ).validate()
+        }
+        assertFailsWith<IllegalArgumentException> {
+            NewClient(
+                1,
+                "Иванов",
+                "Иван",
+                null,
+                "1990-01-01",
+                "",
+                "a@b.ru",
+                "1234"
+            ).validate()
+        }
     }
 
     @Test
     fun `client requires valid passport and birth date format`() {
-        assertFailsWith<IllegalArgumentException> { NewClient(1, "Иванов", "Иван", null, "1990-01-01", "+7000", "a@b.ru", "").validate() }
-        assertFailsWith<IllegalArgumentException> { NewClient(1, "Иванов", "Иван", null, "01-01-1990", "+7000", "a@b.ru", "1234").validate() }
+        assertFailsWith<IllegalArgumentException> {
+            NewClient(
+                1,
+                "Иванов",
+                "Иван",
+                null,
+                "1990-01-01",
+                "+7000",
+                "a@b.ru",
+                ""
+            ).validate()
+        }
+        assertFailsWith<IllegalArgumentException> {
+            NewClient(
+                1,
+                "Иванов",
+                "Иван",
+                null,
+                "01-01-1990",
+                "+7000",
+                "a@b.ru",
+                "1234"
+            ).validate()
+        }
     }
 
     @Test
     fun `trade requires positive quantity price and non-negative commission`() {
         val account = Account(1, 1, "A", "2026-01-01", null, AccountStatus.OPEN, "RUB", "Клиент")
-        assertFailsWith<IllegalArgumentException> { NewTrade(1, 1, 1, TradeType.BUY, "2026-01-01", 0.0, 100.0, 0.0, null).validate(account, 0.0) }
-        assertFailsWith<IllegalArgumentException> { NewTrade(1, 1, 1, TradeType.BUY, "2026-01-01", 1.0, 0.0, 0.0, null).validate(account, 0.0) }
-        assertFailsWith<IllegalArgumentException> { NewTrade(1, 1, 1, TradeType.BUY, "2026-01-01", 1.0, 100.0, -1.0, null).validate(account, 0.0) }
+        assertFailsWith<IllegalArgumentException> {
+            NewTrade(
+                1,
+                1,
+                1,
+                TradeType.BUY,
+                "2026-01-01",
+                0.0,
+                100.0,
+                0.0,
+                null
+            ).validate(account, 0.0)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            NewTrade(
+                1,
+                1,
+                1,
+                TradeType.BUY,
+                "2026-01-01",
+                1.0,
+                0.0,
+                0.0,
+                null
+            ).validate(account, 0.0)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            NewTrade(
+                1,
+                1,
+                1,
+                TradeType.BUY,
+                "2026-01-01",
+                1.0,
+                100.0,
+                -1.0,
+                null
+            ).validate(account, 0.0)
+        }
     }
 
     @Test
@@ -76,7 +169,23 @@ class ModelsTest {
 
     @Test
     fun `trade amount is quantity times unit price`() {
-        val trade = Trade(1, 1, 1, 1, TradeType.BUY, "2026-01-01", 3.0, 500.0, 10.0, null, "Клиент", "ACC1", "T1", "Инструмент", "Сотрудник")
+        val trade = Trade(
+            1,
+            1,
+            1,
+            1,
+            TradeType.BUY,
+            "2026-01-01",
+            3.0,
+            500.0,
+            10.0,
+            null,
+            "Клиент",
+            "ACC1",
+            "T1",
+            "Инструмент",
+            "Сотрудник"
+        )
         assertEquals(1500.0, trade.amount)
     }
 

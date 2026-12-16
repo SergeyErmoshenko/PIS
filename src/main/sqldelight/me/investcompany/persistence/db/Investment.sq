@@ -1,8 +1,5 @@
 CREATE TABLE Employee (
     id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-    last_name TEXT NOT NULL,
-    first_name TEXT NOT NULL,
-    middle_name TEXT,
     position TEXT NOT NULL,
     phone TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
@@ -105,22 +102,22 @@ CREATE INDEX dividend_account_date_index ON Dividend(account_id, payment_date);
 CREATE INDEX coupon_account_date_index ON Coupon(account_id, payment_date);
 
 selectEmployees:
-SELECT * FROM Employee ORDER BY last_name, first_name;
+SELECT * FROM Employee ORDER BY email;
 
 selectActiveEmployees:
-SELECT * FROM Employee WHERE is_active = 1 ORDER BY last_name, first_name;
+SELECT * FROM Employee WHERE is_active = 1 ORDER BY email;
 
 insertEmployee:
-INSERT INTO Employee(last_name, first_name, middle_name, position, phone, email, is_active, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO Employee(position, phone, email, is_active, created_at)
+VALUES (?, ?, ?, ?, ?);
 
 updateEmployee:
 UPDATE Employee
-SET last_name = ?, first_name = ?, middle_name = ?, position = ?, phone = ?, email = ?, is_active = ?
+SET position = ?, phone = ?, email = ?, is_active = ?
 WHERE id = ?;
 
 selectClients:
-SELECT Client.*, Employee.last_name || ' ' || Employee.first_name AS manager_name,
+SELECT Client.*, Employee.email AS manager_name,
        COUNT(InvestmentAccount.id) AS account_count
 FROM Client
 JOIN Employee ON Employee.id = Client.manager_id
@@ -131,7 +128,7 @@ ORDER BY Client.last_name, Client.first_name;
 -- :query must already be lowercased in Kotlin: SQLite's builtin lower() only folds ASCII,
 -- so it cannot make Cyrillic name search case-insensitive; search_name is pre-lowered on write instead.
 searchClients:
-SELECT Client.*, Employee.last_name || ' ' || Employee.first_name AS manager_name,
+SELECT Client.*, Employee.email AS manager_name,
        COUNT(InvestmentAccount.id) AS account_count
 FROM Client
 JOIN Employee ON Employee.id = Client.manager_id
@@ -215,7 +212,7 @@ WHERE id = (SELECT id FROM InstrumentPrice WHERE instrument_id = ? ORDER BY pric
 selectTrades:
 SELECT Trade.*, Client.last_name || ' ' || Client.first_name AS client_name,
        InvestmentAccount.account_number, Instrument.ticker, Instrument.name AS instrument_name,
-       Employee.last_name || ' ' || Employee.first_name AS employee_name
+       Employee.email AS employee_name
 FROM Trade
 JOIN InvestmentAccount ON InvestmentAccount.id = Trade.account_id
 JOIN Client ON Client.id = InvestmentAccount.client_id
@@ -226,7 +223,7 @@ ORDER BY Trade.trade_date DESC, Trade.id DESC;
 filterTrades:
 SELECT Trade.*, Client.last_name || ' ' || Client.first_name AS client_name,
        InvestmentAccount.account_number, Instrument.ticker, Instrument.name AS instrument_name,
-       Employee.last_name || ' ' || Employee.first_name AS employee_name
+       Employee.email AS employee_name
 FROM Trade
 JOIN InvestmentAccount ON InvestmentAccount.id = Trade.account_id
 JOIN Client ON Client.id = InvestmentAccount.client_id

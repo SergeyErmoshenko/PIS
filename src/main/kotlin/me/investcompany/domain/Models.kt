@@ -9,15 +9,11 @@ val STANDARD_POSITIONS = listOf("Администратор", "Инвестиц�
 
 data class Employee(
     val id: Long,
-    val lastName: String,
-    val firstName: String,
-    val middleName: String?,
     val position: String,
     val phone: String,
     val email: String,
     val isActive: Boolean,
 ) {
-    val fullName: String get() = listOfNotNull(lastName, firstName, middleName).joinToString(" ")
     val role: UserRole
         get() = when {
             position.contains("аналитик", ignoreCase = true) -> UserRole.ANALYST
@@ -27,9 +23,6 @@ data class Employee(
 }
 
 data class EmployeeInput(
-    val lastName: String,
-    val firstName: String,
-    val middleName: String?,
     val position: String,
     val phone: String,
     val email: String,

@@ -7,8 +7,15 @@ import java.sql.SQLException
 class SqlDelightInvestmentRepositoryTest {
     private lateinit var repository: SqlDelightInvestmentRepository
 
-    @BeforeTest fun setUp() { repository = SqlDelightInvestmentRepository.inMemory(seed = true) }
-    @AfterTest fun tearDown() { repository.close() }
+    @BeforeTest
+    fun setUp() {
+        repository = SqlDelightInvestmentRepository.inMemory(seed = true)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        repository.close()
+    }
 
     @Test
     fun `seed creates complete demonstration data`() {
@@ -24,7 +31,18 @@ class SqlDelightInvestmentRepositoryTest {
 
     @Test
     fun `client can be inserted and searched by email`() {
-        repository.addClient(NewClient(1, "Тестов", "Тест", null, "1995-05-10", "+79990000000", "unique@example.ru", "999999"))
+        repository.addClient(
+            NewClient(
+                1,
+                "Тестов",
+                "Тест",
+                null,
+                "1995-05-10",
+                "+79990000000",
+                "unique@example.ru",
+                "999999"
+            )
+        )
         val found = repository.clients("unique@example.ru")
         assertEquals(1, found.size)
         assertEquals("Тестов Тест", found.single().fullName)
@@ -32,7 +50,18 @@ class SqlDelightInvestmentRepositoryTest {
 
     @Test
     fun `client search is case-insensitive for cyrillic names`() {
-        repository.addClient(NewClient(1, "Смирнов", "Алексей", null, "1992-03-14", "[Phone4]", "smirnov@example.ru", "778899"))
+        repository.addClient(
+            NewClient(
+                1,
+                "Смирнов",
+                "Алексей",
+                null,
+                "1992-03-14",
+                "[Phone4]",
+                "smirnov@example.ru",
+                "778899"
+            )
+        )
         assertTrue(repository.clients("смирнов").any { it.lastName == "Смирнов" })
         assertTrue(repository.clients("АЛЕКСЕЙ").any { it.firstName == "Алексей" })
     }
@@ -41,7 +70,15 @@ class SqlDelightInvestmentRepositoryTest {
     fun `dynamic trade filter combines type date and amount`() {
         val all = repository.trades()
         val sample = all.first { it.type == TradeType.BUY }
-        val filtered = repository.trades(TradeFilter(type = TradeType.BUY, dateFrom = sample.date, dateTo = sample.date, amountMin = sample.amount, amountMax = sample.amount))
+        val filtered = repository.trades(
+            TradeFilter(
+                type = TradeType.BUY,
+                dateFrom = sample.date,
+                dateTo = sample.date,
+                amountMin = sample.amount,
+                amountMax = sample.amount
+            )
+        )
         assertTrue(filtered.isNotEmpty())
         assertTrue(filtered.all { it.type == TradeType.BUY && it.date == sample.date && it.amount == sample.amount })
     }
@@ -51,7 +88,11 @@ class SqlDelightInvestmentRepositoryTest {
         val positions = repository.positions()
         assertTrue(positions.isNotEmpty())
         assertTrue(positions.all { it.quantity > 0 && it.currentValue > 0 })
-        assertEquals(repository.portfolioSummaries().sumOf { it.currentValue }, positions.sumOf { it.currentValue }, 0.001)
+        assertEquals(
+            repository.portfolioSummaries().sumOf { it.currentValue },
+            positions.sumOf { it.currentValue },
+            0.001
+        )
     }
 
     @Test
@@ -59,7 +100,17 @@ class SqlDelightInvestmentRepositoryTest {
         val account = repository.accounts().first()
         val instrument = repository.instruments().first()
         val employee = repository.employees().first()
-        val trade = NewTrade(account.id, instrument.id, employee.id, TradeType.SELL, "2026-09-06", 1_000_000.0, 100.0, 0.0, null)
+        val trade = NewTrade(
+            account.id,
+            instrument.id,
+            employee.id,
+            TradeType.SELL,
+            "2026-09-06",
+            1_000_000.0,
+            100.0,
+            0.0,
+            null
+        )
         assertFailsWith<IllegalArgumentException> { repository.addTrade(trade) }
     }
 
@@ -82,10 +133,11 @@ class SqlDelightInvestmentRepositoryTest {
 
     @Test
     fun `employee can be created edited and archived`() {
-        repository.addEmployee(EmployeeInput("Новый", "Сотрудник", null, "Администратор", "+7001", "admin@example.ru"))
+        repository.addEmployee(EmployeeInput("Администратор", "+7001", "admin@example.ru"))
         val employee = repository.employees().first { it.email == "admin@example.ru" }
-        repository.updateEmployee(employee.id, EmployeeInput("Новый", "Администратор", null, "Администратор", "+7002", "admin@example.ru"))
-        assertEquals("Администратор", repository.employees().first { it.id == employee.id }.firstName)
+        repository.updateEmployee(employee.id, EmployeeInput("Аналитик", "+7002", "admin@example.ru"))
+        assertEquals("Аналитик", repository.employees().first { it.id == employee.id }.position)
+        assertEquals("+7002", repository.employees().first { it.id == employee.id }.phone)
         repository.archiveEmployee(employee.id)
         assertFalse(repository.employees().first { it.id == employee.id }.isActive)
     }
@@ -94,7 +146,20 @@ class SqlDelightInvestmentRepositoryTest {
     fun `client account and instrument support edit and archive lifecycle`() {
         val client = repository.clients().first()
         val parts = client.fullName.split(" ")
-        repository.updateClient(client.id, ClientUpdate(client.managerId, parts[0], "Изменен", null, client.birthDate, client.phone, client.email, client.passportNumber, client.status))
+        repository.updateClient(
+            client.id,
+            ClientUpdate(
+                client.managerId,
+                parts[0],
+                "Изменен",
+                null,
+                client.birthDate,
+                client.phone,
+                client.email,
+                client.passportNumber,
+                client.status
+            )
+        )
         assertTrue(repository.clients().first { it.id == client.id }.fullName.contains("Изменен"))
         repository.updateClientStatus(client.id, ClientStatus.ARCHIVED)
         assertEquals(ClientStatus.ARCHIVED, repository.clients().first { it.id == client.id }.status)
@@ -106,7 +171,10 @@ class SqlDelightInvestmentRepositoryTest {
         assertEquals(AccountStatus.CLOSED, repository.accounts().first { it.id == account.id }.status)
 
         val instrument = repository.instruments().first()
-        repository.updateInstrument(instrument.id, InstrumentInput(instrument.typeId, instrument.ticker, "Измененный инструмент", instrument.issuer))
+        repository.updateInstrument(
+            instrument.id,
+            InstrumentInput(instrument.typeId, instrument.ticker, "Измененный инструмент", instrument.issuer)
+        )
         assertEquals("Измененный инструмент", repository.instruments().first { it.id == instrument.id }.name)
         repository.archiveInstrument(instrument.id)
         assertFalse(repository.instruments().first { it.id == instrument.id }.isActive)
@@ -117,19 +185,48 @@ class SqlDelightInvestmentRepositoryTest {
         val client = repository.clients().first()
         repository.addAccount(client.id, "TEST-ACC-1")
         val account = repository.accounts().first { it.accountNumber == "TEST-ACC-1" }
-        repository.addInstrument(repository.instrumentTypes().first().id, "TESTX", "Test Instrument", "Test Issuer", 100.0)
+        repository.addInstrument(
+            repository.instrumentTypes().first().id,
+            "TESTX",
+            "Test Instrument",
+            "Test Issuer",
+            100.0
+        )
         val instrument = repository.instruments().first { it.ticker == "TESTX" }
         val employee = repository.employees().first()
-        repository.addTrade(NewTrade(account.id, instrument.id, employee.id, TradeType.BUY, "2026-01-01", 10.0, 100.0, 0.0, null))
+        repository.addTrade(
+            NewTrade(
+                account.id,
+                instrument.id,
+                employee.id,
+                TradeType.BUY,
+                "2026-01-01",
+                10.0,
+                100.0,
+                0.0,
+                null
+            )
+        )
         val buy = repository.trades().first { it.accountId == account.id && it.instrumentId == instrument.id }
-        val oversizedSell = NewTrade(account.id, instrument.id, employee.id, TradeType.SELL, "2026-01-02", 10.0, 100.0, 0.0, null)
+        val oversizedSell =
+            NewTrade(account.id, instrument.id, employee.id, TradeType.SELL, "2026-01-02", 10.0, 100.0, 0.0, null)
         assertFailsWith<IllegalArgumentException> { repository.updateTrade(buy.id, oversizedSell) }
     }
 
     @Test
     fun `trade and dividend can be updated and deleted`() {
         val trade = repository.trades().first()
-        val update = NewTrade(trade.accountId, trade.instrumentId, trade.employeeId, trade.type, trade.date, trade.quantity, trade.unitPrice + 1, trade.commission, "Изменено")
+        val update = NewTrade(
+            trade.accountId,
+            trade.instrumentId,
+            trade.employeeId,
+            trade.type,
+            trade.date,
+            trade.quantity,
+            trade.unitPrice + 1,
+            trade.commission,
+            "Изменено"
+        )
         repository.updateTrade(trade.id, update)
         assertEquals("Изменено", repository.trades().first { it.id == trade.id }.comment)
 
@@ -163,10 +260,32 @@ class SqlDelightInvestmentRepositoryTest {
     fun `invalid client is rejected before insert`() {
         val manager = repository.employees().first()
         assertFailsWith<IllegalArgumentException> {
-            repository.addClient(NewClient(manager.id, "", "Тест", null, "1995-05-10", "+7000", "test@example.ru", "999"))
+            repository.addClient(
+                NewClient(
+                    manager.id,
+                    "",
+                    "Тест",
+                    null,
+                    "1995-05-10",
+                    "+7000",
+                    "test@example.ru",
+                    "999"
+                )
+            )
         }
         assertFailsWith<IllegalArgumentException> {
-            repository.addClient(NewClient(manager.id, "Тестов", "Тест", null, "invalid-date", "+7000", "test@example.ru", "999"))
+            repository.addClient(
+                NewClient(
+                    manager.id,
+                    "Тестов",
+                    "Тест",
+                    null,
+                    "invalid-date",
+                    "+7000",
+                    "test@example.ru",
+                    "999"
+                )
+            )
         }
     }
 
@@ -174,7 +293,7 @@ class SqlDelightInvestmentRepositoryTest {
     fun `duplicate employee email is rejected`() {
         val existing = repository.employees().first()
         assertFailsWith<SQLException> {
-            repository.addEmployee(EmployeeInput("Новый", "Сотрудник", null, "Аналитик", "+7000", existing.email))
+            repository.addEmployee(EmployeeInput("Аналитик", "+7000", existing.email))
         }
     }
 
@@ -183,7 +302,18 @@ class SqlDelightInvestmentRepositoryTest {
         val existing = repository.clients().first()
         val manager = repository.employees().first()
         assertFailsWith<SQLException> {
-            repository.addClient(NewClient(manager.id, "Тестов", "Тест", null, "1995-05-10", "+7000", existing.email, "555555"))
+            repository.addClient(
+                NewClient(
+                    manager.id,
+                    "Тестов",
+                    "Тест",
+                    null,
+                    "1995-05-10",
+                    "+7000",
+                    existing.email,
+                    "555555"
+                )
+            )
         }
     }
 
@@ -192,7 +322,18 @@ class SqlDelightInvestmentRepositoryTest {
         val existing = repository.clients().first()
         val manager = repository.employees().first()
         assertFailsWith<SQLException> {
-            repository.addClient(NewClient(manager.id, "Тестов", "Тест", null, "1995-05-10", "+7000", "unique2@example.ru", existing.passportNumber))
+            repository.addClient(
+                NewClient(
+                    manager.id,
+                    "Тестов",
+                    "Тест",
+                    null,
+                    "1995-05-10",
+                    "+7000",
+                    "unique2@example.ru",
+                    existing.passportNumber
+                )
+            )
         }
     }
 
@@ -215,7 +356,8 @@ class SqlDelightInvestmentRepositoryTest {
         val instrument = repository.instruments().first()
         val employee = repository.employees().first()
         val missingAccountId = repository.accounts().maxOf { it.id } + 1000
-        val trade = NewTrade(missingAccountId, instrument.id, employee.id, TradeType.BUY, "2026-01-01", 1.0, 100.0, 0.0, null)
+        val trade =
+            NewTrade(missingAccountId, instrument.id, employee.id, TradeType.BUY, "2026-01-01", 1.0, 100.0, 0.0, null)
         assertFailsWith<IllegalStateException> { repository.addTrade(trade) }
     }
 
@@ -229,8 +371,11 @@ class SqlDelightInvestmentRepositoryTest {
     @Test
     fun `dynamic trade filter matches individual criteria`() {
         val sample = repository.trades().first()
-        assertTrue(repository.trades(TradeFilter(accountId = sample.accountId)).all { it.accountId == sample.accountId })
-        assertTrue(repository.trades(TradeFilter(instrumentId = sample.instrumentId)).all { it.instrumentId == sample.instrumentId })
+        assertTrue(
+            repository.trades(TradeFilter(accountId = sample.accountId)).all { it.accountId == sample.accountId })
+        assertTrue(
+            repository.trades(TradeFilter(instrumentId = sample.instrumentId))
+                .all { it.instrumentId == sample.instrumentId })
         val client = repository.clients().first { it.fullName == sample.clientName }
         assertTrue(repository.trades(TradeFilter(clientId = client.id)).all { it.clientName == client.fullName })
     }
